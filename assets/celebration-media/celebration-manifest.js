@@ -132,6 +132,12 @@ window.BUNDLED_CELEBRATION_MEDIA = [
     "result": "yes"
   },
   {
+    "name": "VIDEO-2026-11-12-14-23-52.mp4",
+    "path": "./assets/celebration-media/Yes/VIDEO-2026-11-12-14-23-52.mp4",
+    "type": "video",
+    "result": "yes"
+  },
+  {
     "name": "keta No.mp4",
     "path": "./assets/celebration-media/No/keta No.mp4",
     "type": "video",
