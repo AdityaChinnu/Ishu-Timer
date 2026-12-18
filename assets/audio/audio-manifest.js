@@ -34,5 +34,9 @@ window.BUNDLED_AUDIO_LIBRARY = [
   {
     "name": "thuthilo thoyila.mp3",
     "path": "./assets/audio/thuthilo thoyila.mp3"
+  },
+  {
+    "name": "balala dhinamu.mp3",
+    "path": "./assets/audio/balala dhinamu.mp3"
   }
 ];
