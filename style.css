@@ -525,3 +525,42 @@ h1 {
     display: none;
   }
 }
+/* Focus / Break tabs */
+.mode-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(140, 124, 244, 0.1);
+}
+
+.mode-tab {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.mode-tab:not(.active):hover {
+  color: var(--text-main);
+}
+
+.mode-tab.active {
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(248, 90, 159, 0.25);
+}
+
+.break-mode .mode-tab.active {
+  background: linear-gradient(135deg, #a99cf8, var(--secondary));
+  box-shadow: 0 6px 14px rgba(140, 124, 244, 0.28);
+}
+
+.timer-settings label.is-hidden {
+  visibility: hidden;
+}

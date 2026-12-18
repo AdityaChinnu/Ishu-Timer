@@ -32,7 +32,10 @@
       <section class="content-grid">
         <section class="card timer-card">
           <div class="card-header">
-            <h2>Focus Cycle</h2>
+            <div class="mode-tabs" role="tablist" aria-label="Timer mode">
+              <button id="focusTab" class="mode-tab active" role="tab" aria-selected="true">Focus Cycle</button>
+              <button id="breakTab" class="mode-tab" role="tab" aria-selected="false">Break Cycle</button>
+            </div>
             <span class="pill" id="timerStateBadge">Ready</span>
           </div>
 
@@ -51,7 +54,7 @@
               <span>Seconds</span>
               <input id="secondsInput" type="number" min="0" max="59" value="0" />
             </label>
-            <label>
+            <label id="pointsField">
               <span>Points / Cycle</span>
               <input id="pointsInput" type="number" min="1" max="1000" value="10" />
             </label>
@@ -59,6 +62,7 @@
 
           <div class="controls">
             <button id="startPauseButton" class="btn btn-primary">Start</button>
+            <button id="addFiveButton" class="btn btn-secondary" title="Add 5 minutes to this focus cycle">+5 min</button>
             <button id="resetButton" class="btn btn-secondary">Reset</button>
           </div>
 

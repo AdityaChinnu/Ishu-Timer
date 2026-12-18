@@ -10,6 +10,9 @@ const state = {
   questionsCompleted: 0,
   lastResultText: "No cycle completed yet. Rooting for her! 🫶",
   isRunning: false,
+  mode: "focus",
+  // The mode that is not showing keeps its length and time left here.
+  otherMode: { durationSeconds: 5 * 60, remainingSeconds: 5 * 60 },
   intervalId: null,
   bundledAudioLibrary: Array.isArray(window.BUNDLED_AUDIO_LIBRARY) ? window.BUNDLED_AUDIO_LIBRARY : [],
   celebrationMediaLibrary: Array.isArray(window.BUNDLED_CELEBRATION_MEDIA) ? window.BUNDLED_CELEBRATION_MEDIA : [],
@@ -23,11 +26,18 @@ const state = {
   audio: null,
 };
 
-const encouragementMessages = {
+const focusMessages = {
   ready: "Ready for a lovely focused session? 🌸",
   running: "You got this, sweetheart — one tiny step at a time 💪💖",
   paused: "Paused for a moment. Deep breath, then back to it ✨",
   finished: "Time is up! Let the celebration audio do its magic 🎉",
+};
+
+const breakMessages = {
+  ready: "Time for a little break? Stretch, sip some water 🍵",
+  running: "Relax, love. You earned this break 🌿",
+  paused: "Break paused. Take your time 🌸",
+  finished: "Break's over! Ready for the next focus cycle? 💪",
 };
 
 const elements = {
@@ -38,6 +48,10 @@ const elements = {
   pointsInput: document.getElementById("pointsInput"),
   startPauseButton: document.getElementById("startPauseButton"),
   resetButton: document.getElementById("resetButton"),
+  focusTab: document.getElementById("focusTab"),
+  breakTab: document.getElementById("breakTab"),
+  pointsField: document.getElementById("pointsField"),
+  addFiveButton: document.getElementById("addFiveButton"),
   encouragementText: document.getElementById("encouragementText"),
   audioSelect: document.getElementById("audioSelect"),
   audioLibraryInfo: document.getElementById("audioLibraryInfo"),
@@ -96,6 +110,13 @@ function loadState() {
 
     state.durationSeconds = minutes * 60 + seconds;
     state.remainingSeconds = state.durationSeconds;
+
+    if (parsed.breakMinutes !== undefined) {
+      const breakMinutes = clampNumber(Number(parsed.breakMinutes) || 0, 0, 180);
+      const breakSeconds = clampNumber(Number(parsed.breakSeconds) || 0, 0, 59);
+      const breakDuration = breakMinutes * 60 + breakSeconds || 5 * 60;
+      state.otherMode = { durationSeconds: breakDuration, remainingSeconds: breakDuration };
+    }
     state.pointsPerCycle = clampNumber(Number(parsed.pointsPerCycle) || 10, 1, 1000);
     state.totalPoints = Math.max(Number(parsed.totalPoints) || 0, 0);
     state.completedCycles = Math.max(Number(parsed.completedCycles) || 0, 0);
@@ -109,13 +130,22 @@ function loadState() {
   }
 }
 
+function getModeDurations() {
+  return state.mode === "focus"
+    ? { focus: state.durationSeconds, break: state.otherMode.durationSeconds }
+    : { focus: state.otherMode.durationSeconds, break: state.durationSeconds };
+}
+
 function saveState() {
-  const minutes = Math.floor(state.durationSeconds / 60);
-  const seconds = state.durationSeconds % 60;
+  const durations = getModeDurations();
+  const minutes = Math.floor(durations.focus / 60);
+  const seconds = durations.focus % 60;
 
   const serializableState = {
     minutes,
     seconds,
+    breakMinutes: Math.floor(durations.break / 60),
+    breakSeconds: durations.break % 60,
     pointsPerCycle: state.pointsPerCycle,
     totalPoints: state.totalPoints,
     completedCycles: state.completedCycles,
@@ -211,6 +241,7 @@ function updateStatsUI() {
 }
 
 function updateTimerUI() {
+  const encouragementMessages = state.mode === "break" ? breakMessages : focusMessages;
   elements.timerDisplay.textContent = formatTime(state.remainingSeconds);
   elements.startPauseButton.textContent = state.isRunning ? "Pause" : "Start";
 
@@ -327,6 +358,10 @@ function renderCelebrationMedia(resultType) {
   elements.celebrationImage.classList.remove("hidden");
 }
 
+function defaultDuration() {
+  return state.mode === "break" ? 5 * 60 : 25 * 60;
+}
+
 function getConfiguredDuration() {
   const minutes = clampNumber(Number(elements.minutesInput.value) || 0, 0, 180);
   const seconds = clampNumber(Number(elements.secondsInput.value) || 0, 0, 59);
@@ -335,7 +370,7 @@ function getConfiguredDuration() {
 
 function applyConfiguredDuration() {
   const configuredDuration = getConfiguredDuration();
-  state.durationSeconds = configuredDuration > 0 ? configuredDuration : 25 * 60;
+  state.durationSeconds = configuredDuration > 0 ? configuredDuration : defaultDuration();
   state.remainingSeconds = state.durationSeconds;
   syncInputsFromState();
   saveState();
@@ -453,8 +488,42 @@ async function playSelectedAudio(loopPlayback = false) {
 function onTimerFinished() {
   stopTimer();
   updateTimerUI();
+
+  if (state.mode === "break") {
+    // Breaks earn no points: just a short sound, then back to focus.
+    playSelectedAudio(false);
+    state.remainingSeconds = state.durationSeconds;
+    switchMode("focus");
+    elements.encouragementText.textContent = breakMessages.finished;
+    return;
+  }
+
   playSelectedAudio(true);
   showSuccessModal();
+}
+
+function switchMode(newMode) {
+  if (newMode === state.mode) {
+    return;
+  }
+
+  stopTimer();
+  const current = { durationSeconds: state.durationSeconds, remainingSeconds: state.remainingSeconds };
+  state.durationSeconds = state.otherMode.durationSeconds;
+  state.remainingSeconds = state.otherMode.remainingSeconds;
+  state.otherMode = current;
+  state.mode = newMode;
+
+  const isBreak = newMode === "break";
+  elements.focusTab.classList.toggle("active", !isBreak);
+  elements.breakTab.classList.toggle("active", isBreak);
+  elements.focusTab.setAttribute("aria-selected", String(!isBreak));
+  elements.breakTab.setAttribute("aria-selected", String(isBreak));
+  elements.pointsField.classList.toggle("is-hidden", isBreak);
+  document.body.classList.toggle("break-mode", isBreak);
+
+  syncInputsFromState();
+  updateTimerUI();
 }
 
 function startTimer() {
@@ -492,13 +561,36 @@ function toggleTimer() {
   }
 
   if (state.durationSeconds <= 0) {
-    state.durationSeconds = 25 * 60;
+    state.durationSeconds = defaultDuration();
     state.remainingSeconds = state.durationSeconds;
     syncInputsFromState();
   }
 
   updatePointsPerCycle();
   startTimer();
+}
+
+const ADD_TIME_SECONDS = 5 * 60;
+const MAX_DURATION_SECONDS = 180 * 60;
+
+// Adds 5 minutes. Before a cycle starts it raises the configured length;
+// during a running or paused cycle it extends only this cycle, so the next
+// cycle goes back to the normal length.
+function addFiveMinutes() {
+  const cycleNotStarted = !state.isRunning && state.remainingSeconds === state.durationSeconds;
+
+  if (cycleNotStarted) {
+    state.durationSeconds = Math.min(getConfiguredDuration() + ADD_TIME_SECONDS, MAX_DURATION_SECONDS);
+    state.remainingSeconds = state.durationSeconds;
+    syncInputsFromState();
+    saveState();
+  } else if (state.remainingSeconds > 0) {
+    state.remainingSeconds = Math.min(state.remainingSeconds + ADD_TIME_SECONDS, MAX_DURATION_SECONDS);
+  } else {
+    return; // cycle already finished; the Yes/No question is showing
+  }
+
+  updateTimerUI();
 }
 
 function resetTimer() {
@@ -592,6 +684,9 @@ function removeQuestion() {
 function bindEvents() {
   elements.startPauseButton.addEventListener("click", toggleTimer);
   elements.resetButton.addEventListener("click", resetTimer);
+  elements.focusTab.addEventListener("click", () => switchMode("focus"));
+  elements.breakTab.addEventListener("click", () => switchMode("break"));
+  elements.addFiveButton.addEventListener("click", addFiveMinutes);
   elements.minutesInput.addEventListener("change", applyConfiguredDuration);
   elements.secondsInput.addEventListener("change", applyConfiguredDuration);
   elements.pointsInput.addEventListener("change", updatePointsPerCycle);
