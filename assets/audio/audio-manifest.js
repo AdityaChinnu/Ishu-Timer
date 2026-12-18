@@ -42,5 +42,9 @@ window.BUNDLED_AUDIO_LIBRARY = [
   {
     "name": "Jai hanuman.mp3",
     "path": "./assets/audio/Jai hanuman.mp3"
+  },
+  {
+    "name": "perugamma perugu.mp3",
+    "path": "./assets/audio/perugamma perugu.mp3"
   }
 ];
