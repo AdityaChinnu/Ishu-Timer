@@ -17,6 +17,7 @@ const state = {
   bundledAudioLibrary: Array.isArray(window.BUNDLED_AUDIO_LIBRARY) ? window.BUNDLED_AUDIO_LIBRARY : [],
   celebrationMediaLibrary: Array.isArray(window.BUNDLED_CELEBRATION_MEDIA) ? window.BUNDLED_CELEBRATION_MEDIA : [],
   silentMode: false,
+  randomAudio: false,
   selectedBundledAudioPath: "",
   selectedBundledAudioName: "",
   lastPlayedAudioName: "",
@@ -56,6 +57,7 @@ const elements = {
   audioSelect: document.getElementById("audioSelect"),
   audioLibraryInfo: document.getElementById("audioLibraryInfo"),
   silentModeInput: document.getElementById("silentModeInput"),
+  randomAudioInput: document.getElementById("randomAudioInput"),
   audioFileName: document.getElementById("audioFileName"),
   testAudioButton: document.getElementById("testAudioButton"),
   stopAudioButton: document.getElementById("stopAudioButton"),
@@ -124,6 +126,7 @@ function loadState() {
     state.questionsCompleted = Math.max(Number(parsed.questionsCompleted) || 0, 0);
     state.lastResultText = parsed.lastResultText || state.lastResultText;
     state.silentMode = Boolean(parsed.silentMode);
+    state.randomAudio = Boolean(parsed.randomAudio);
     state.selectedBundledAudioPath = parsed.selectedBundledAudioPath || "";
   } catch (error) {
     console.warn("Could not load saved timer state.", error);
@@ -153,6 +156,7 @@ function saveState() {
     questionsCompleted: state.questionsCompleted,
     lastResultText: state.lastResultText,
     silentMode: state.silentMode,
+    randomAudio: state.randomAudio,
     selectedBundledAudioPath: state.selectedBundledAudioPath,
   };
 
@@ -164,6 +168,7 @@ function syncInputsFromState() {
   elements.secondsInput.value = state.durationSeconds % 60;
   elements.pointsInput.value = state.pointsPerCycle;
   elements.silentModeInput.checked = state.silentMode;
+  elements.randomAudioInput.checked = state.randomAudio;
 }
 
 function getBundledAudioByPath(path) {
@@ -270,6 +275,10 @@ function updateAudioUI() {
 
   if (state.silentMode) {
     elements.audioFileName.textContent = "Silent mode is ON. The timer will finish quietly 🤍";
+  } else if (state.randomAudio) {
+    elements.audioFileName.textContent = state.lastPlayedAudioName
+      ? `Random mode is ON 🔀 Last played: ${state.lastPlayedAudioName}`
+      : "Random mode is ON 🔀 A surprise audio plays after every cycle.";
   } else if (state.selectedBundledAudioName) {
     elements.audioFileName.textContent = `Selected looping audio: ${state.selectedBundledAudioName}`;
   } else if (state.lastPlayedAudioName) {
@@ -489,6 +498,10 @@ function onTimerFinished() {
   stopTimer();
   updateTimerUI();
 
+  if (state.randomAudio && !state.silentMode) {
+    pickRandomAudio();
+  }
+
   if (state.mode === "break") {
     // Breaks earn no points: just a short sound, then back to focus.
     playSelectedAudio(false);
@@ -617,6 +630,28 @@ function closeResultMedia() {
   resetAfterCompletion();
 }
 
+function handleRandomAudioChange(event) {
+  state.randomAudio = event.target.checked;
+  saveState();
+  updateAudioUI();
+}
+
+// Picks a random audio for this cycle, avoiding the one that played last time.
+function pickRandomAudio() {
+  const library = state.bundledAudioLibrary;
+  if (library.length === 0) {
+    return;
+  }
+  const choices = library.length > 1
+    ? library.filter((item) => item.path !== state.selectedBundledAudioPath)
+    : library;
+  const pick = choices[Math.floor(Math.random() * choices.length)];
+  state.selectedBundledAudioPath = pick.path;
+  state.selectedBundledAudioName = pick.name;
+  elements.audioSelect.value = pick.path;
+  saveState();
+}
+
 function handleSilentModeChange(event) {
   state.silentMode = event.target.checked;
   saveState();
@@ -691,6 +726,7 @@ function bindEvents() {
   elements.secondsInput.addEventListener("change", applyConfiguredDuration);
   elements.pointsInput.addEventListener("change", updatePointsPerCycle);
   elements.silentModeInput.addEventListener("change", handleSilentModeChange);
+  elements.randomAudioInput.addEventListener("change", handleRandomAudioChange);
   elements.audioSelect.addEventListener("change", handleAudioSelection);
   elements.testAudioButton.addEventListener("click", () => playSelectedAudio(false));
   elements.stopAudioButton.addEventListener("click", stopAudioPlayback);

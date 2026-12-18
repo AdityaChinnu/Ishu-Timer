@@ -140,10 +140,17 @@
             <span>Silent mode — no audio when the timer ends</span>
           </label>
 
-          <label class="file-picker" for="audioSelect">
-            <span>Choose audio from the app folder</span>
-            <select id="audioSelect"></select>
-          </label>
+          <div class="file-picker">
+            <div class="audio-picker-header">
+              <span id="audioSelectLabel">Choose audio from the app folder</span>
+              <label class="mini-switch" title="Play a different random audio after every cycle">
+                <input id="randomAudioInput" type="checkbox" />
+                <span class="switch-track" aria-hidden="true"></span>
+                <span>Random each cycle 🔀</span>
+              </label>
+            </div>
+            <select id="audioSelect" aria-labelledby="audioSelectLabel"></select>
+          </div>
 
           <p class="file-name" id="audioFileName">Select an audio to preview and loop when the timer ends.</p>
           <p class="helper-text">
