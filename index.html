@@ -199,8 +199,23 @@
       </div>
     </div>
 
-    <script src="./assets/audio/audio-manifest.js"></script>
-    <script src="./assets/celebration-media/celebration-manifest.js"></script>
-    <script src="./script.js"></script>
+    <script>
+      // Load the media lists and app script fresh each visit, so newly added
+      // audio or media shows up without the browser serving an old copy.
+      (function loadFresh(sources) {
+        const version = Date.now();
+        (function next(i) {
+          if (i >= sources.length) return;
+          const script = document.createElement("script");
+          script.src = sources[i] + "?v=" + version;
+          script.onload = script.onerror = () => next(i + 1);
+          document.body.appendChild(script);
+        })(0);
+      })([
+        "./assets/audio/audio-manifest.js",
+        "./assets/celebration-media/celebration-manifest.js",
+        "./script.js",
+      ]);
+    </script>
   </body>
 </html>
