@@ -40,7 +40,7 @@ window.BUNDLED_AUDIO_LIBRARY = [
     "path": "./assets/audio/balala dhinamu.mp3"
   },
   {
-    "name": "VIDEO-2026-08-29-22-02-37.mp3",
-    "path": "./assets/audio/VIDEO-2026-08-29-22-02-37.mp3"
+    "name": "Jai hanuman.mp3",
+    "path": "./assets/audio/Jai hanuman.mp3"
   }
 ];
