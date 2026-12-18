@@ -30,5 +30,9 @@ window.BUNDLED_AUDIO_LIBRARY = [
   {
     "name": "than thu.mp3",
     "path": "./assets/audio/than thu.mp3"
+  },
+  {
+    "name": "thuthilo thoyila.mp3",
+    "path": "./assets/audio/thuthilo thoyila.mp3"
   }
 ];
