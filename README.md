@@ -19,7 +19,7 @@ A cute, local timer app for desktop use in the browser.
 ## Files
 
 - `index.html` - app structure
-- `style.css` - cute theme and layout
+- `style.css` - cute theme and layout (after editing it, bump the `?v=` number on its `<link>` in `index.html` so browsers fetch the new version)
 - `script.js` - timer logic, audio handling, and local storage
 - `refresh-audio.bat` - one-click audio manifest refresh helper
 - `prepare-github-push.bat` - refreshes audio manifest and shows git status
