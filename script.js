@@ -468,13 +468,68 @@ function resetAfterCompletion() {
   updateTimerUI();
 }
 
-function playFallbackChime() {
+// Browsers only let a page play sound by itself (e.g. when the timer ends
+// while the tab is in the background) after it has played something during a
+// click or key press. So on the first click we "unlock" audio: start the audio
+// player silently, pause it, and start the chime's sound engine.
+let sharedAudioContext = null;
+let audioUnlocked = false;
+
+function getAudioContext() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) {
+    return null;
+  }
+  if (!sharedAudioContext) {
+    sharedAudioContext = new AudioContextClass();
+  }
+  if (sharedAudioContext.state === "suspended") {
+    sharedAudioContext.resume().catch(() => {});
+  }
+  return sharedAudioContext;
+}
+
+function unlockAudio() {
+  getAudioContext();
+  if (audioUnlocked) {
+    return;
+  }
+  if (!state.audio) {
+    state.audio = new Audio();
+  }
+  const audio = state.audio;
+  if (audio.loop || !audio.paused) {
+    audioUnlocked = true; // already playing something real
+    return;
+  }
+  ensureSelectedBundledAudio();
+  const selected = getBundledAudioByPath(state.selectedBundledAudioPath);
+  if (!selected) {
+    return;
+  }
+  audio.src = encodeURI(selected.path); // also preloads the clip
+  audio.muted = true;
+  audio.play()
+    .then(() => {
+      audioUnlocked = true;
+      if (audio.muted) {
+        // Still the silent warm-up (real playback unmutes first): stop it.
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      audio.muted = false;
+    });
+}
+
+function playFallbackChime() {
+  const audioContext = getAudioContext();
+  if (!audioContext) {
     return;
   }
 
-  const audioContext = new AudioContextClass();
   const notes = [523.25, 659.25, 783.99];
 
   notes.forEach((frequency, index) => {
@@ -527,6 +582,7 @@ async function playSelectedAudio(loopPlayback = false) {
       state.audio = new Audio();
     }
     state.audio.src = playbackUrl;
+    state.audio.muted = false;
     state.audio.loop = loopPlayback;
     state.audio.currentTime = 0;
     await state.audio.play();
@@ -761,6 +817,9 @@ function removeQuestion() {
 function bindEvents() {
   elements.startPauseButton.addEventListener("click", toggleTimer);
   elements.resetButton.addEventListener("click", resetTimer);
+  // Any click or key press on the page unlocks sound for later (see unlockAudio).
+  document.addEventListener("pointerdown", unlockAudio, { capture: true });
+  document.addEventListener("keydown", unlockAudio, { capture: true });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && state.isRunning) {
       timerTick();
