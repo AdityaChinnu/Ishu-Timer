@@ -393,12 +393,58 @@ function updatePointsPerCycle() {
   updateStatsUI();
 }
 
-function stopTimer() {
-  if (state.intervalId) {
-    clearInterval(state.intervalId);
-    state.intervalId = null;
+// The countdown is worked out from a fixed end time (state.endsAt), not by
+// subtracting 1 each tick. Browsers slow timers down in background tabs, so a
+// counter would fall behind; the end time keeps it correct whenever it runs.
+// Ticks come from a small Web Worker, which browsers slow down far less.
+let tickWorker = null;
+
+function startTicking(onTick) {
+  try {
+    if (!tickWorker) {
+      const code = "let id=null;onmessage=e=>{clearInterval(id);if(e.data==='start')id=setInterval(()=>postMessage('tick'),250);};";
+      tickWorker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+    }
+    tickWorker.onmessage = onTick;
+    tickWorker.postMessage("start");
+    state.intervalId = "worker";
+  } catch {
+    state.intervalId = window.setInterval(onTick, 250);
   }
+}
+
+function stopTicking() {
+  if (state.intervalId === "worker") {
+    tickWorker.postMessage("stop");
+  } else if (state.intervalId) {
+    clearInterval(state.intervalId);
+  }
+  state.intervalId = null;
+}
+
+function syncRemainingFromClock() {
+  if (state.isRunning && state.endsAt) {
+    state.remainingSeconds = Math.max(0, Math.ceil((state.endsAt - Date.now()) / 1000));
+  }
+}
+
+function timerTick() {
+  const before = state.remainingSeconds;
+  syncRemainingFromClock();
+  if (state.remainingSeconds !== before) {
+    updateTimerUI();
+  }
+  if (state.isRunning && state.remainingSeconds <= 0) {
+    state.remainingSeconds = 0;
+    onTimerFinished();
+  }
+}
+
+function stopTimer() {
+  syncRemainingFromClock();
+  stopTicking();
   state.isRunning = false;
+  state.endsAt = null;
   updateTimerUI();
 }
 
@@ -549,17 +595,9 @@ function startTimer() {
   }
 
   state.isRunning = true;
+  state.endsAt = Date.now() + state.remainingSeconds * 1000;
   updateTimerUI();
-
-  state.intervalId = window.setInterval(() => {
-    state.remainingSeconds -= 1;
-    updateTimerUI();
-
-    if (state.remainingSeconds <= 0) {
-      state.remainingSeconds = 0;
-      onTimerFinished();
-    }
-  }, 1000);
+  startTicking(timerTick);
 }
 
 function toggleTimer() {
@@ -598,7 +636,11 @@ function addFiveMinutes() {
     syncInputsFromState();
     saveState();
   } else if (state.remainingSeconds > 0) {
+    syncRemainingFromClock();
     state.remainingSeconds = Math.min(state.remainingSeconds + ADD_TIME_SECONDS, MAX_DURATION_SECONDS);
+    if (state.isRunning) {
+      state.endsAt = Date.now() + state.remainingSeconds * 1000;
+    }
   } else {
     return; // cycle already finished; the Yes/No question is showing
   }
@@ -719,6 +761,11 @@ function removeQuestion() {
 function bindEvents() {
   elements.startPauseButton.addEventListener("click", toggleTimer);
   elements.resetButton.addEventListener("click", resetTimer);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.isRunning) {
+      timerTick();
+    }
+  });
   elements.focusTab.addEventListener("click", () => switchMode("focus"));
   elements.breakTab.addEventListener("click", () => switchMode("break"));
   elements.addFiveButton.addEventListener("click", addFiveMinutes);
