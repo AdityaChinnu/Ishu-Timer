@@ -83,6 +83,8 @@ const elements = {
   lastResultText: document.getElementById("lastResultText"),
   resetStatsButton: document.getElementById("resetStatsButton"),
   successModal: document.getElementById("successModal"),
+  breakDoneModal: document.getElementById("breakDoneModal"),
+  breakDoneButton: document.getElementById("breakDoneButton"),
   successYesButton: document.getElementById("successYesButton"),
   successNoButton: document.getElementById("successNoButton"),
 };
@@ -605,11 +607,14 @@ function onTimerFinished() {
   }
 
   if (state.mode === "break") {
-    // Breaks earn no points: just a short sound, then back to focus.
-    playSelectedAudio(false);
+    // Breaks earn no points. The audio loops until she acknowledges the
+    // break is over; only then does the app go back to the Focus tab.
+    playSelectedAudio(true);
     state.remainingSeconds = state.durationSeconds;
-    switchMode("focus");
+    updateTimerUI();
     elements.encouragementText.textContent = breakMessages.finished;
+    elements.breakDoneModal.classList.remove("hidden");
+    elements.breakDoneModal.setAttribute("aria-hidden", "false");
     return;
   }
 
@@ -721,6 +726,14 @@ function handleAudioSelection(event) {
 function stopAudioPlayback() {
   stopCurrentAudio();
   updateAudioUI();
+}
+
+function acknowledgeBreakEnd() {
+  stopAudioPlayback();
+  elements.breakDoneModal.classList.add("hidden");
+  elements.breakDoneModal.setAttribute("aria-hidden", "true");
+  switchMode("focus");
+  elements.encouragementText.textContent = breakMessages.finished;
 }
 
 function closeResultMedia() {
@@ -845,7 +858,13 @@ function bindEvents() {
   elements.removeQuestionButton.addEventListener("click", removeQuestion);
   elements.resetStatsButton.addEventListener("click", resetStats);
 
+  elements.breakDoneButton.addEventListener("click", acknowledgeBreakEnd);
+
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !elements.breakDoneModal.classList.contains("hidden")) {
+      acknowledgeBreakEnd();
+      return;
+    }
     if (event.key === "Escape" && !elements.successModal.classList.contains("hidden")) {
       if (!elements.resultMediaView.classList.contains("hidden")) {
         closeResultMedia();
